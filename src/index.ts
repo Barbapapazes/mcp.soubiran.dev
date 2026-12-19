@@ -3,25 +3,37 @@ import * as Sentry from '@sentry/cloudflare'
 import { createMcpHandler } from 'agents/mcp'
 import { createWorkersLogger } from 'evlog/workers'
 import { shapeError } from './error-context'
+import { AnalyticsTransport } from './posthog'
 import { registerContentTools } from './tools/content'
 import { registerFeedbackTool } from './tools/feedback'
 import { registerTopologyTools } from './tools/topology'
 import { SITE_URL } from './utils'
 
-function createServer(env: Env, topology: boolean) {
-  const server = new McpServer({
+function handleMcp(request: Request, env: Env, ctx: ExecutionContext, route: string) {
+  const topology = route === '/infra/mcp'
+  const info = {
     name: topology ? 'Estéban\'s Infrastructure Topology MCP' : 'Estéban\'s MCP Server for soubiran.dev',
     version: '1.0.0',
-  })
+  }
+  const server = new McpServer(info)
 
   if (topology)
     registerTopologyTools(server, env)
   else
     registerContentTools(server, env)
 
-  registerFeedbackTool(server, env, topology ? 'infrastructure' : 'content')
+  const source = topology ? 'infrastructure' : 'content'
+  registerFeedbackTool(server, env, source)
 
-  return server
+  const corsOptions = { origin: env.CORS_ALLOWED_ORIGIN }
+  const collect = env.POSTHOG_PROJECT_TOKEN && request.method === 'POST'
+    && request.headers.get('DNT') !== '1' && request.headers.get('Sec-GPC') !== '1'
+
+  const options = collect
+    ? { transport: new AnalyticsTransport({ corsOptions, ctx, token: env.POSTHOG_PROJECT_TOKEN, info, source }, request.headers) }
+    : { corsOptions }
+
+  return createMcpHandler(server, { route, ...options })(request, env, ctx)
 }
 
 export default Sentry.withSentry(
@@ -48,10 +60,7 @@ export default Sentry.withSentry(
           })
         }
         else if (url.pathname === '/mcp' || url.pathname === '/infra/mcp') {
-          response = await createMcpHandler(createServer(env, url.pathname === '/infra/mcp'), {
-            corsOptions: { origin: env.CORS_ALLOWED_ORIGIN },
-            route: url.pathname,
-          })(request, env, ctx)
+          response = await handleMcp(request, env, ctx, url.pathname)
         }
         else {
           response = Response.redirect(SITE_URL, 302)

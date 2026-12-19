@@ -44,6 +44,7 @@ export default defineConfig({
       // Dedicated Access service token, authorized only for the feedback intake path.
       MCP_FEEDBACK_ACCESS_CLIENT_ID: bindings.secret(),
       MCP_FEEDBACK_ACCESS_CLIENT_SECRET: bindings.secret(),
+      POSTHOG_PROJECT_TOKEN: bindings.secret(),
       SENTRY_DSN: bindings.secret(),
       // @sentry/cloudflare uses this binding's id as the default release.
       CF_VERSION_METADATA: bindings.versionMetadata(),
