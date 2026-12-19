@@ -16,7 +16,7 @@ vi.mock('@sentry/cloudflare', () => ({
   withSentry: (_options: unknown, handler: unknown) => handler,
   captureException,
 }))
-vi.mock('agents/mcp', () => ({ createMcpHandler }))
+vi.mock('agents/mcp', () => ({ createMcpHandler, WorkerTransport: vi.fn() }))
 vi.mock('evlog/workers', () => ({ createWorkersLogger: () => log }))
 vi.mock('../src/tools/content', () => ({ registerContentTools: vi.fn() }))
 vi.mock('../src/tools/topology', () => ({ registerTopologyTools: vi.fn() }))
